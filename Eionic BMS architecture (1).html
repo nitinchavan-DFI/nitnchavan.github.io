@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Eionic BMS architecture</title>
+<meta name="claude:search" content="Interactive product page for the Eionic Master BMS, a modular battery management system for 7S to 24S lithium packs. A circuit board sits in the centre with twelve subsystems wired to it. Click a module or a function on the board to open its details level by level, read the core level with signal chains, formulas, states and timing, or play a scenario such as charging, flight or firmware update. Dark page, green board, block diagram.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap">
+<style>
+/* matte black pack, green board, red power cable, green charge LEDs */
+:root{color-scheme:dark;--bg:#131412;--up:#1d1f1b;--line:#383b34;--ink:#f4f3ec;--dim:#b3b5aa;--pcb:#0f4a38;--pcb2:#0b3528;--red:#ff5a45;--led:#7ff0a8;--cu:#e2b48a}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:16px;scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Geist,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,p,ul,ol,dl,dd{margin:0;padding:0}h1,h2{font-weight:500;letter-spacing:-.025em;line-height:1.06;text-wrap:balance}
+h1{font-size:clamp(32px,4.4vw,52px)}h2{font-size:clamp(28px,3.4vw,42px)}h3{font-size:20px;font-weight:500;line-height:1.25}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;text-align:left}
+:focus-visible{outline:2px solid var(--led);outline-offset:2px}
+.in{max-width:1240px;margin:auto}.band{padding:clamp(40px,6vw,84px) max(4vw,16px)}.dim{color:var(--dim)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+</style></head><body>
+
+<style>
+header{padding:22px max(4vw,16px) 0}
+.top{display:flex;gap:8px 26px;align-items:center;flex-wrap:wrap;font-size:15px}.top b{font-weight:600;margin-right:auto}
+.top a{color:var(--dim);text-decoration:none;padding:10px 0}.top a:hover{color:var(--ink)}
+.lead{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:14px 48px;align-items:end;padding:clamp(20px,3vw,40px) 0 24px}
+@media(max-width:760px){.lead{grid-template-columns:minmax(0,1fr)}}
+</style>
+<header><div class="in">
+<div class="top"><b>Eionic Master BMS</b><a href="#explore">Architecture</a><a href="#inside">Core level</a><a href="#protection">Protection</a><a href="#power">Power modes</a><a href="#pack">Pack sizes</a><a href="#software">Firmware</a></div>
+<div class="lead"><h1>One master board. Every battery subsystem plugs into it.</h1>
+<p class="dim">Click a module, or a function printed on the board, to open it level by level. Or pick a situation and watch which parts work together.</p></div>
+</div></header>
+
+<style>
+#explore{padding:0 max(4vw,16px) clamp(36px,5vw,64px)}
+.modes{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 14px}
+.modes button{flex:none;min-height:44px;padding:0 18px;border-radius:22px;background:var(--up);color:var(--dim)}
+.modes button[aria-pressed=true]{background:var(--ink);color:#131412}
+.stage{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(0,1fr);gap:20px;align-items:stretch}
+.map{position:sticky;top:12px;align-self:start;width:100%;aspect-ratio:1000/760;background:#191a17;border-radius:18px;overflow:hidden}
+.map svg{position:absolute;inset:0;width:100%;height:100%}
+.w{fill:none;stroke:#5d6157;stroke-width:3;stroke-linejoin:round;stroke-linecap:round}
+.w.on{stroke:var(--led)}
+.p{fill:none;stroke:#fff;stroke-width:4;stroke-linecap:round;stroke-dasharray:1 27;opacity:0}.p.on{opacity:1;animation:run 1s linear infinite}
+@keyframes run{to{stroke-dashoffset:-28}}
+.nd{position:absolute;width:20.5%;height:12.4%;transform:translateY(-50%);background:#282a25;border-radius:10px;padding:0 12px;display:flex;flex-direction:column;justify-content:center;line-height:1.2;font-size:clamp(13px,1.15vw,15px);font-weight:500;transition:background .2s}
+.nd small{font-size:13px;font-weight:400;color:var(--dim);margin-top:3px}
+.nd:hover{background:#363931}.nd.on{background:#234e3d}.nd.sel{background:var(--ink);color:#131412}.nd.sel small{color:#4c4e47}
+.L{left:2%}.R{right:2%}
+.pcb{position:absolute;left:31.5%;width:37%;top:4%;height:92%;background:linear-gradient(160deg,var(--pcb),var(--pcb2));border-radius:14px;box-shadow:inset 0 1px 0 #2f7a60,0 18px 0 -6px #0c0d0b;padding:5.5% 3.2%;display:grid;grid-template:1fr 1fr 2.1fr 1fr 1fr/1fr 1fr;gap:9px}
+.pcb::before,.pcb::after{content:"";position:absolute;width:10px;height:10px;border-radius:50%;background:#191a17;border:3px solid var(--cu);left:8px;top:8px;box-shadow:0 0 0 0}
+.pcb::after{left:auto;top:auto;right:8px;bottom:8px}
+.fn{border:1.5px solid #4c9378;border-radius:7px;padding:0 9px;font-size:clamp(13px,1.05vw,14.5px);line-height:1.18;font-weight:500;color:#e6f5ec;transition:background .2s}
+.fn:hover{background:#1b6049}.fn.on{background:#1f7156;border-color:var(--led)}.fn.sel{background:var(--ink);color:#131412;border-color:var(--ink)}
+.mcu{grid-column:1/3;justify-self:center;align-self:center;height:88%;aspect-ratio:1;position:relative;background:#1b1c1a;border-radius:6px;padding:12px;display:flex;flex-direction:column;justify-content:flex-end;font-size:clamp(13px,1.1vw,15px);font-weight:500;line-height:1.2;box-shadow:inset 1px 1px 0 #474944}
+.mcu small{color:var(--dim);font-size:13px;font-weight:400}
+.mcu::before,.mcu::after{content:"";position:absolute;z-index:-1}
+.mcu::before{inset:8% -7px;background:repeating-linear-gradient(#cfd0c8 0 4px,transparent 4px 9px)}
+.mcu::after{inset:-7px 8%;background:repeating-linear-gradient(90deg,#cfd0c8 0 4px,transparent 4px 9px)}
+.pcb{isolation:isolate}.mcu i{position:absolute;left:10px;top:10px;width:8px;height:8px;border-radius:50%;background:#33352f}
+.mcu.sel{background:var(--ink);color:#131412}.mcu.sel small{color:#4c4e47}.mcu.on{box-shadow:inset 0 0 0 2px var(--led)}
+aside{background:var(--ink);color:#1a1b18;border-radius:18px;padding:22px;display:flex;flex-direction:column;gap:14px;scroll-margin-top:12px}
+.cr{font-size:14px;color:#5b5d55}.cr button{text-decoration:underline;text-underline-offset:3px;min-height:28px;padding:0}
+aside h2{font-size:28px}
+.fg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;border-top:1px solid #c9c9bf;border-bottom:1px solid #c9c9bf;padding:12px 0}
+.fg b{display:block;font-size:21px;font-weight:500;letter-spacing:-.02em;line-height:1.15}.fg span{font-size:13px;line-height:1.3;display:block;color:#5b5d55;margin-top:3px}
+aside details{border-bottom:1px solid #d6d6cc}aside summary{list-style:none;cursor:pointer;min-height:46px;display:flex;align-items:center;gap:10px;font-weight:500}
+summary::-webkit-details-marker{display:none}aside summary::before{content:"+";font-size:20px;width:16px;color:#b02c1b}aside details[open] summary::before{content:"–"}
+aside summary span{margin-left:auto;font-size:13px;font-weight:400;color:#5b5d55}
+aside dl{margin:0 0 14px 7px;border-left:2px solid #b9baaf;font-size:15px;line-height:1.4}
+aside dl div{position:relative;padding:5px 0 5px 20px}aside dl div::before{content:"";position:absolute;left:0;top:15px;width:13px;border-top:2px solid #b9baaf}
+aside dt{font-weight:500}aside dd{color:#4c4e47}
+.go{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto}.go button{min-height:44px;padding:0 14px;border-radius:22px;background:#e0e0d6;font-size:14px}.go button:hover{background:#d0d0c4}
+.go .pl{background:#1a1b18;color:var(--ink)}.go .pl:hover{background:#3a3c35}
+aside ol{list-style:none;display:grid;gap:4px}aside li button{width:100%;padding:11px 12px;border-radius:10px;line-height:1.4;min-height:44px}
+aside li button[aria-current=step]{background:var(--pcb);color:#fff}aside li button:hover:not([aria-current=step]){background:#e0e0d6}
+#back{display:none}
+@media(max-width:1020px){.map{position:relative;top:0}.stage{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:680px){.map{position:relative;top:0;aspect-ratio:auto;display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px}.map svg{display:none}.pcb{position:relative;left:0;top:0;width:auto;height:auto;grid-column:1/3;order:-1;padding:28px 18px;grid-template:repeat(2,52px) 128px repeat(2,52px)/1fr 1fr}.mcu{height:112px}.nd{position:static;transform:none;width:auto;height:auto;min-height:62px;padding:8px 12px;font-size:15px}.fn{font-size:14px}aside{padding:18px}#back{display:block}}
+</style>
+<section id="explore"><div class="in">
+<div class="modes" id="modes"></div>
+<div class="stage"><div class="map" id="map"><svg viewBox="0 0 1000 760" aria-hidden="true" id="wires"></svg></div>
+<aside id="info" aria-live="polite" tabindex="-1"></aside></div>
+</div></section>
+
+<style>
+#inside{background:#0b3528;color:#fff;scroll-margin-top:0}#inside .dim{color:#b9d9cb}
+.tabs{display:flex;gap:6px;overflow-x:auto;margin:22px 0 34px;padding:2px 2px 12px}.tabs button{flex:none;min-height:44px;padding:0 15px;border-radius:22px;background:#134b39;font-size:15px}.tabs button[aria-pressed=true]{background:var(--ink);color:#131412}
+#inside h3{margin:0 0 14px}
+.ch{list-style:none;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px}
+.ch li{background:#17674d;padding:18px 14px 20px 30px;clip-path:polygon(0 0,calc(100% - 16px) 0,100% 50%,calc(100% - 16px) 100%,0 100%,16px 50%);font-size:15px;line-height:1.4;color:#d8efe4;padding-right:24px}
+.ch li:first-child{clip-path:polygon(0 0,calc(100% - 16px) 0,100% 50%,calc(100% - 16px) 100%,0 100%);padding-left:18px;border-radius:10px 0 0 10px}.ch li:last-child{background:var(--led);color:#0c3021}.ch li:last-child b{color:#082418}
+.ch b{display:block;font-weight:600;color:#fff;font-size:16px;line-height:1.25;margin-bottom:5px}
+.fx{margin-top:18px;font-size:clamp(18px,2.2vw,26px);line-height:1.35;letter-spacing:-.01em}.fx span{display:block;font-size:14px;letter-spacing:0;color:#b9d9cb}
+.sts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:4px;margin-top:0}.sts div{background:#082a1f;padding:13px 15px;border-radius:6px;font-size:15px;line-height:1.35;color:#b9d9cb}.sts b{display:block;color:var(--led);font-weight:500;font-size:16px}
+.cg{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:34px 30px}
+.cg dl div{padding:9px 0;border-top:1px solid #2b6a53}.cg dt{font-weight:500}.cg dd{color:#b9d9cb;font-size:15px;line-height:1.4}
+.pt{margin-top:38px}
+@media(max-width:1020px){.cg{grid-template-columns:1fr 1fr}}
+@media(max-width:860px){.ch{grid-auto-flow:row}.ch li,.ch li:first-child,.ch li:last-child{clip-path:none;border-radius:6px;padding:13px 16px}}
+@media(max-width:560px){.cg{grid-template-columns:minmax(0,1fr)}.sts{grid-template-columns:1fr 1fr}}
+</style>
+<section class="band" id="inside"><div class="in">
+<div class="hd" style="margin:0"><h2 id="ct"></h2><p class="dim">The core level: how the signal travels, what the firmware calculates, and what happens when something goes wrong. Pick any part.</p></div>
+<div class="tabs" id="ctabs"></div><div id="core"></div>
+</div></section>
+
+<style>
+#protection{background:var(--ink);color:#1a1b18}#protection .dim{color:#55574f}
+.hd{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:12px 48px;align-items:end;margin-bottom:32px}
+.pol{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;margin-bottom:36px;border-radius:14px;overflow:hidden}
+.pol div{padding:22px;background:#dfe0d6}.pol div:nth-child(2){background:#cfd8cd}.pol div:nth-child(3){background:var(--pcb);color:#fff}
+.pol h3{margin-bottom:6px;font-size:22px}
+table{width:100%;border-collapse:collapse}th{text-align:left;font-weight:500;font-size:14px;color:#55574f;padding:8px 12px 8px 0;border-bottom:2px solid #1a1b18}
+td{padding:11px 12px 11px 0;border-bottom:1px solid #cfcfc4;vertical-align:top}td:nth-child(2){font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
+@media(max-width:760px){.hd,.pol{grid-template-columns:minmax(0,1fr)}table{font-size:14px}}
+</style>
+<section class="band" id="protection"><div class="in">
+<div class="hd"><h2>It protects the cells without dropping the aircraft</h2><p class="dim">The same fault gets a different answer on the charger and in the air. Every limit can be changed from the PC software.</p></div>
+<div class="pol"><div><h3>Parked</h3><p>The switch board opens on over-voltage, under-voltage or over-temperature.</p></div><div><h3>Charging</h3><p>The charger is told to stop. Over-voltage and charge over-current also open the switch.</p></div><div><h3>In flight</h3><p>Power is never cut because of a fault. The pilot gets an alarm through the flight controller.</p></div></div>
+<table><thead><tr><th>Fault</th><th>Default limit</th><th>What it guards against</th></tr></thead><tbody id="lim"></tbody></table>
+<p class="dim" style="margin-top:14px;font-size:14px">Defaults for a 14S pack. A fault must last about 5 seconds before it is reported, so a short spike does not trip it.</p>
+</div></section>
+
+<style>
+#power{background:var(--pcb);color:#fff}#power .dim{color:#c4dfd3}
+.pm{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;margin-top:34px;align-items:end}
+.pm div{padding:20px;background:#0a3024;border-radius:4px}.pm div:nth-child(1){min-height:330px;background:var(--led);color:#0b2a1f;border-radius:14px 4px 4px 14px}
+.pm div:nth-child(2){min-height:280px;background:#3fa67a;color:#06231a}.pm div:nth-child(3){min-height:230px;background:#176a50}.pm div:nth-child(4){min-height:200px;border-radius:4px 14px 14px 4px}
+.pm h3{font-size:22px;margin-bottom:4px}.pm b{font-weight:500;display:block;margin-bottom:10px;font-size:15px}.pm p{font-size:15px;line-height:1.45}
+@media(max-width:860px){.pm{grid-template-columns:minmax(0,1fr)}.pm div,.pm div:nth-child(n){min-height:0;border-radius:10px}}
+</style>
+<section class="band" id="power"><div class="in">
+<h2>Left alone, it puts itself to sleep in steps</h2>
+<div class="pm"><div><h3>Active</h3><b>While in use</b><p>Everything runs: cells, current, faults, CAN and charger control.</p></div>
+<div><h3>Sleep</h3><b>After 30 s idle</b><p>Only the LEDs go dark. Monitoring and protection stay on.</p></div>
+<div><h3>Deep sleep</h3><b>4.5 min later</b><p>Processor stopped. Wakes on the button, CAN traffic, 3 A of current or a fault.</p></div>
+<div><h3>Pro deep sleep</h3><b>1 hour later</b><p>CAN off too. Wakes on the button or a charger.</p></div></div>
+<p class="dim" style="margin-top:16px">Default times. All of them can be set, and an ON relay or switch board keeps the BMS awake.</p>
+</div></section>
+
+<style>
+.cfg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:32px 56px;margin-top:34px;align-items:center}
+.cfg label{display:block;margin-bottom:8px;color:var(--dim)}#cells{width:100%;height:44px;accent-color:var(--red);margin:0 0 20px}
+.big{font-size:72px;line-height:1;font-weight:500;letter-spacing:-.04em}
+.seg{display:flex;gap:8px;flex-wrap:wrap}.seg button{min-height:44px;padding:0 18px;border-radius:22px;background:var(--up)}.seg button[aria-pressed=true]{background:var(--ink);color:#131412}
+.pk{background:#0a0b0a;border-radius:16px;padding:16px;border-right:10px solid var(--red)}
+.cl{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:5px}.cl i{height:clamp(54px,8vw,92px);border-radius:5px;background:linear-gradient(90deg,#2d302a,#454941 45%,#262823);border-top:6px solid var(--cu)}.cl i.off{background:#161715;border-top-color:#22241f}
+.vs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-top:22px}.vs b{display:block;font-size:clamp(22px,2.6vw,32px);font-weight:500;letter-spacing:-.02em;font-variant-numeric:tabular-nums}.vs span{font-size:14px;color:var(--dim);display:block;line-height:1.35}
+@media(max-width:760px){.cfg{grid-template-columns:minmax(0,1fr)}.vs{grid-template-columns:1fr 1fr}}
+</style>
+<section class="band" id="pack"><div class="in">
+<h2>The same board and firmware, from 7S to 24S</h2>
+<div class="cfg"><div><label for="cells">Cells in series</label><div class="big" id="cn"></div><input type="range" id="cells" min="7" max="24" value="14">
+<label id="chl">Chemistry</label><div class="seg" role="group" aria-labelledby="chl" id="chem"><button data-v="4.2" aria-pressed="true">LiSS, 4.20 V</button><button data-v="4.35" aria-pressed="false">LiPo, 4.35 V</button></div></div>
+<div><div class="pk"><div class="cl" id="cl"></div></div><div class="vs" id="vs"></div></div></div>
+</div></section>
+
+<style>
+#software{background:var(--up)}
+.st{margin-top:34px;display:grid;gap:4px}.st>div{display:grid;grid-template-columns:200px minmax(0,1fr);gap:8px 28px;padding:18px 22px;background:#2a2d27;align-items:center}
+.st>div:first-child{border-radius:14px 14px 0 0}.st>div:last-child{border-radius:0 0 14px 14px;background:var(--pcb)}
+.st ul{list-style:none;display:flex;flex-wrap:wrap;gap:8px}.st li{padding:7px 13px;border-radius:7px;background:#3b3f36;font-size:15px}.st>div:last-child li{background:#1b6049}
+.sp{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px;margin-top:44px}.sp b{display:block;font-size:clamp(26px,3vw,38px);font-weight:500;letter-spacing:-.03em;line-height:1.1}.sp span{color:var(--dim);font-size:15px}
+footer{padding:30px max(4vw,16px) 44px;font-size:14px;color:var(--dim)}footer .in{display:flex;flex-wrap:wrap;gap:8px 32px;justify-content:space-between}
+@media(max-width:760px){.st>div{grid-template-columns:minmax(0,1fr)}.sp{grid-template-columns:1fr 1fr}}
+</style>
+<section class="band" id="software"><div class="in">
+<div class="hd" style="margin:0"><h2>One firmware for every variant</h2><p class="dim">Optional modules are switched on from the PC software and saved in the BMS, not compiled into separate versions.</p></div>
+<div class="st" id="st"></div>
+<div class="sp"><div><b>7S – 24S</b><span>cell count found automatically</span></div><div><b>150 / 200 A</b><span>continuous / peak discharge</span></div><div><b>500 kbit/s</b><span>CAN 2.0B and DroneCAN on one bus</span></div><div><b>0 – 70 °C</b><span>operating temperature</span></div></div>
+</div></section>
+<footer><div class="in"><span>Eionic Master BMS, Dreamfly Innovations</span><span>Values: firmware V40.4 defaults and the product datasheet</span></div></footer>
+
+<script>{
+const $=i=>document.getElementById(i);
+/* id: name, sub, side, y, kind, role, figures, tree */
+const M={
+cellmon:{n:'Cell monitoring',s:'UART',side:'L',y:80,r:'Reads the voltage of every cell in the pack and balances the cells.',f:[['24','cells at most'],['1 s','reading cycle'],['10 s','without data, then charging pauses']],
+ t:[['Measurement',[['Cell voltages','Every cell, sent in groups of three'],['Pack voltage','Checked against the sum of the cells'],['Cell count','Found automatically and kept when a frame is lost']]],['Data quality',[['Filter','Median of 5 samples, then two Kalman filters per cell'],['Age check','The age of every single cell value is tracked'],['Lost frame','Asked for again at once']]],['Balancing',[['Today','Active balancing in the cell module'],['In development','Own active balancer, 2S to 16S, as a UART module']]],['Connection',[['Port','Own UART at 9600 baud'],['Receiver','Always listening, finds every intact frame in noise']]]],go:['protect','soc']},
+current:{n:'Current sensor',s:'Analog',side:'L',y:192,r:'Measures charge and discharge current without touching the power path.',f:[['5 kHz','sampling'],['±264 A','range at default calibration'],['2-point','calibration']],
+ t:[['Sensor',[['Type','ACS37612 Hall-effect field sensor on its own small board'],['Power path','No shunt, so no added loss']]],['Accuracy',[['Zero calibration','Offset measured with no current'],['Known-current calibration','Gain from one reference current'],['Heat compensation','Corrects drift as the busbar warms up']]],['Safety',[['Health check','A bad sensor is reported as its own fault'],['Over-current','Separate limits for charge and discharge']]]],go:['soc','protect']},
+temp:{n:'Temperature',s:'Analog',side:'L',y:304,r:'Two sensors watch the pack for heat and cold.',f:[['2','NTC 10k sensors'],['55 °C','over-temperature'],['5 °C','under-temperature']],
+ t:[['Sensing',[['Sensors','Two independent NTC 10k thermistors'],['Missing sensor','An open wire is detected and reported']]],['Used by',[['Protection','Hot and cold limits for each sensor'],['Charging','Current is reduced in five temperature bands'],['Heater','Start, stop and maximum temperature'],['Current sensor','Heat compensation']]]],go:['charge','heater']},
+sw:{n:'MOSFET switch board',s:'UART, optional',side:'L',y:416,r:'Electronic pack switch with pre-charge. Connects the battery softly and disconnects it on command.',f:[['5 s','button hold to switch'],['1.5 s','to notice a lost link'],['2','temperature sensors']],
+ t:[['Switching',[['Pre-charge','Fills the load capacitors before the main MOSFETs close'],['Main MOSFETs','Carry the pack current'],['ON check','The BMS confirms the switch is really ON before showing green'],['Emergency off','Repeated until the board confirms it']]],['Charging rule',[['Switch OFF','The charger is not told to charge'],['Switch ON','Charging allowed'],['Fitted setting','A fitted board that does not answer gives a fault and blocks charging']]],['Protection',[['Parked','Opens on over-voltage, under-voltage and over-temperature'],['Charging','Opens on over-voltage and charge over-current'],['In flight','Never opened by a fault']]],['Diagnostics',[['Status','Pre-charge, main, two temperatures and board health'],['Sleep','Sleeps and wakes together with the BMS']]]],go:['protect','panel']},
+relay:{n:'Relay / contactor',s:'Control line, optional',side:'L',y:528,r:'Drives an external contactor for packs that use one.',f:[['4 s','button hold to switch'],['0.9 A','above this it stays ON'],['PB15','control output']],
+ t:[['Switch ON',[['Needs','No current, no voltage, temperature or over-current fault'],['How','Hold the button for 4 seconds']]],['Switch OFF',[['By hand','Hold again for 4 seconds, with no load'],['By fault','Only on a charging error with a charger connected']]],['Flight safety',[['Lock','Never opens while current flows and no charger is present'],['Restart','Stays closed through a watchdog reset']]],['Setting',[['Enable','Off by default, switched on in the PC software']]]],go:['panel','protect']},
+heater:{n:'Pack heater',s:'Control line, optional',side:'L',y:640,r:'Warms a cold pack so it can be charged and used safely.',f:[['4','temperature steps'],['10','power levels'],['3.30 V','lowest cell, below it is OFF']],
+ t:[['Control',[['Start and stop','Each step has its own start, stop and restart temperature'],['Power','Pulsed ON and OFF within a 10 second cycle'],['Modes','Only charging, idle and charging, or always']]],['Battery care',[['Low cell','OFF below 3.30 V so the heater cannot drain the pack'],['Allowed again','When every cell is at 3.40 V for 60 seconds'],['Exception','May run on a low pack while a charger really supplies current']]],['Safety',[['Forced OFF','No valid temperature, too hot, or going to sleep'],['Default','Disabled until set up']]]],go:['temp','charger']},
+charger:{n:'Smart charger',s:'CAN bus',side:'R',y:80,can:1,r:'The BMS tells the charger what voltage and current to deliver, once every second.',f:[['1 s','command cycle'],['40 A','default current'],['CC / CV','method']],
+ t:[['Commands',[['Voltage','Cells in series times the target cell voltage'],['Current','Lowest of the setting and the temperature limit'],['Start / stop','Sent with every command']]],['Feedback',[['Measured output','Voltage and current from the charger'],['Status','Fault and inhibit flags']]],['Plug and play',[['Detected','By its CAN messages'],['Lost','Noticed when the messages stop']]]],go:['charge','sw']},
+fc:{n:'Flight controller',s:'CAN bus, DroneCAN',side:'R',y:192,can:1,r:'Shows battery data and alarms directly in ArduPilot.',f:[['Native','DroneCAN battery'],['1 s','node status'],['Auto','node ID']],
+ t:[['Battery data',[['Pack','Voltage, current, temperature and charge level'],['Cells','Lowest, highest and difference']]],['Alarms',[['Faults','Status flags and a text message'],['In flight','The pilot decides, the BMS does not cut']]],['Network',[['Node ID','Fixed or assigned by the flight controller'],['Shared bus','DroneCAN runs beside the CAN 2.0B messages']]]],go:['protect','can']},
+pc:{n:'PC software',s:'CAN bus, adapter',side:'R',y:304,can:1,r:'Live data, every setting, the event log and firmware updates in one program.',f:[['13','tabs'],['PEAK','CAN adapter'],['1','file to update']],
+ t:[['Monitor',[['Live data','Charge, health, voltage, current, temperature and all cells'],['Logging','Values saved to a CSV file'],['Diagnostics','CAN bus and current sensor health']]],['Configure',[['Limits','All protection thresholds'],['Charging','Voltage, current, end current and chemistry'],['Modules','Relay, heater and switch board'],['Sleep','Times and wake sources']]],['Service',[['Event log','Read, filter and colour by severity'],['Firmware update','Over CAN, pack stays closed'],['Test report','Pack report for production']]]],go:['update','log']},
+display:{n:'Display',s:'CAN bus',side:'R',y:416,can:1,r:'Sends ready-to-show battery values to an external screen.',f:[['5','message types'],['1','shared CAN bus']],
+ t:[['Messages',[['Pack values','Voltage, current and temperature'],['Overview','Charge level, health, cycles and charging state'],['Cell difference','Lowest against highest'],['Capacity','Remaining capacity'],['Cell voltages','All cells']]],['Commands',[['Storage mode','Can be started from the display']]]],go:['soc','can']},
+panel:{n:'Button and LEDs',s:'Pack panel',side:'R',y:528,r:'The only thing a user touches: one button, a charge bar and a status light.',f:[['1','button'],['3','status colours'],['50 ms','press to wake']],
+ t:[['Button',[['Short press','Wakes the BMS'],['Long hold','Switches the switch board (5 s) or the relay (4 s)']]],['Status light',[['Blue','Idle'],['Green','Driving or charging'],['Red','Fault, or a refused command']]],['Charge bar',[['Steady','Charge level'],['Blinking','The switch failed to start']]]],go:['sleep','sw']},
+ble:{n:'Bluetooth link',s:'UART, optional',side:'R',y:640,r:'Optional wireless link for live data on a phone or tablet.',f:[['Live','data only'],['Shared','auxiliary port']],
+ t:[['Link',[['Port','Auxiliary UART of the master board'],['Choice','The switch board uses the same port, so a build has one or the other']]],['Data',[['Content','Charge, voltage, current, temperature, cells and state']]]],go:['pc','sw']},
+charge:{n:'Charge control',in:1,r:'Decides if, how fast and how long to charge.',f:[['4.20 V','LiSS cell'],['4.35 V','LiPo cell'],['3.80 V','storage']],
+ t:[['Before charging',[['Cells','All cells must be read'],['Faults','No blocking fault'],['Switch','ON, if a switch board is fitted']]],['Temperature limit, LiSS',[['Below 40 °C','35 A'],['40 – 45 °C','15 A'],['45 – 55 °C','3 A'],['55 °C and above','0 A']]],['Temperature limit, LiPo',[['Below 40 °C','35 A'],['40 – 45 °C','30 A'],['45 – 50 °C','10 A'],['50 – 55 °C','3 A'],['55 °C and above','0 A']]],['Finish',[['Full','Stops when the current falls to the end current, 2.2 A by default'],['Recharge','Starts again 0.10 V per cell below full, after 60 seconds'],['Storage','Holds the pack at 3.80 V per cell']]]],go:['charger','temp']},
+protect:{n:'Protection',in:1,r:'Watches every limit and decides who has to act.',f:[['15','fault signals'],['5 s','confirmation'],['3','pack situations']],
+ t:[['Voltage',[['Cell','Over and under-voltage for each cell'],['Pack','Over and under-voltage'],['Imbalance','Difference between lowest and highest cell']]],['Current',[['Charge','Own over-current limit'],['Discharge','Own over-current limit'],['Sensor','Fault if the reading is not plausible']]],['Temperature',[['Two sensors','Hot, cold and missing, for each one']]],['Links',[['Switch board','Fault when it stops answering']]],['Action',[['Charging','Stops the charger, opens the switch'],['In flight','Alarm only']]]],go:['sw','fc']},
+soc:{n:'Charge and health',in:1,r:'Turns voltage and current into charge level, remaining energy and battery health.',f:[['SOC','charge level'],['SOH','battery health'],['3','health methods combined']],
+ t:[['Charge level',[['Counting','Every ampere in and out'],['Correction','Kalman filter pulls it to the cell voltage at rest'],['Restart','Last value kept in memory']]],['Health',[['Capacity','50 % of the result'],['Inner resistance','30 %'],['Cycles','20 %']]],['Life data',[['Cycles','Counted only for a real discharge and recharge'],['Throughput','Total ampere-hours']]]],go:['current','cellmon']},
+sleep:{n:'Power manager',in:1,r:'Saves the battery when nobody uses it.',f:[['4','power modes'],['4','wake sources'],['4 s','watchdog']],
+ t:[['Modes',[['Active','Everything on'],['Sleep','LEDs off after 30 seconds'],['Deep sleep','Processor stopped after 5 minutes'],['Pro deep sleep','CAN off too, one hour later']]],['Wake-up',[['Button','In every mode'],['Current','From 3 A'],['CAN','Bus traffic, or a charger in the deepest mode'],['Fault','Any active fault']]],['Stays awake',[['When','Relay or switch board is ON']]]],go:['panel','sw']},
+log:{n:'Memory and log',in:1,r:'Remembers settings and what happened, through power loss.',f:[['8 MB','flash memory'],['1060','log entries'],['3','partitions']],
+ t:[['Event log',[['Entry','Time, severity, active faults and a text'],['Power loss','Costs one entry at most'],['Wear','Writes spread over 20 sectors']]],['Settings',[['Two copies','The newest valid one is used'],['Checksum','Damaged data is never loaded']]],['Update area',[['New version','Received here first'],['Backup','Previous version kept for roll-back']]]],go:['pc','update']},
+can:{n:'CAN interface',in:1,r:'One bus for the aircraft, the charger, the display and service.',f:[['500 k','bit/s, 1 M possible'],['2','protocols at once'],['1','connector']],
+ t:[['Protocols',[['DroneCAN','For the flight controller'],['CAN 2.0B extended','Charger, display and PC'],['UDS','Firmware update']]],['Robustness',[['Hardware filters','Only wanted messages reach the processor'],['Bus-off','Recovers by itself'],['Error counters','Visible in the PC software']]]],go:['fc','charger']},
+update:{n:'Firmware update',in:1,r:'New firmware over CAN, with a way back if it fails.',f:[['64 KB','own bootloader'],['30 s','then confirmed'],['3','failed starts, then roll-back']],
+ t:[['Before',[['Allowed when','No current, no charger, relay and switch OFF'],['File check','Hardware, size, CRC-32 and SHA-256']]],['Install',[['Staging','Complete file stored before anything is erased'],['Power loss','Installation continues at the next start']]],['After',[['Trial','The new version must run 30 seconds'],['Roll-back','The previous version returns by itself']]]],go:['pc','log']},
+supply:{n:'Power supply',in:1,r:'Feeds the board from the pack itself.',f:[['100 V','input regulator'],['5 V','first stage'],['3.3 V','logic']],
+ t:[['Stages',[['Pack to 5 V','LM5164 wide-input switching regulator'],['5 V to 3.3 V','TPS62A02 switching regulator']]],['Input',[['Reverse polarity','Series diode'],['Buffer','Input capacitors rated 100 V']]]],go:['core','sleep']},
+core:{n:'STM32G474 core',in:1,mcu:1,r:'The master controller. Reads every subsystem, decides, and commands them.',f:[['170 MHz','Arm Cortex-M4F'],['12','external modules'],['8','built-in functions']],
+ t:[['Processor',[['Chip','STM32G474RET6, 512 KB flash'],['Watchdog','Restarts the BMS if the program stops for 4 seconds'],['Clock','Real-time clock for the event log']]],['Battery side',[['Measures','Cells, current and temperature'],['Switches','Switch board, relay and heater']]],['Vehicle side',[['CAN bus','Charger, flight controller, PC and display'],['User','Button, LEDs and optional Bluetooth']]]],go:['protect','charge','can']}
+};
+const S={
+charging:['Charging',[['The charger appears on the CAN bus',['charger','can']],['All cells are read and no fault is active',['cellmon','protect','core']],['The switch board must be ON, if one is fitted',['sw','core']],['The current is limited by temperature',['temp','charge']],['Voltage and current are sent to the charger every second',['charge','can','charger']],['Charge level rises on the display and the LEDs',['soc','display','panel','can']],['The current falls to the end current: charging stops',['current','charge','charger','can']]]],
+flight:['Flight',[['The button is held and the pack switches ON',['panel','sw','core']],['Pre-charge first, then the main MOSFETs',['sw']],['Battery data goes to the flight controller',['soc','can','fc']],['Current, cells and temperature are watched all the time',['current','cellmon','temp','protect']],['A fault appears: alarm to the pilot, power stays ON',['protect','can','fc']]]],
+fault:['Cell too high while charging',[['One cell goes above 4.25 V',['cellmon']],['The limit is confirmed',['protect','core']],['The charger is told to stop',['charge','can','charger']],['The switch board opens',['protect','sw']],['Red light, alarm on CAN and an entry in the log',['panel','log','can','pc']],['The cell settles and the fault clears. The switch stays OFF until someone turns it ON',['cellmon','protect','sw']]]],
+cold:['Cold pack',[['The sensors report a cold pack',['temp']],['Every cell must be above the low limit',['cellmon','heater']],['The heater starts at its set temperature',['heater','core']],['It stops at the target and restarts a few degrees lower',['temp','heater']],['Charging runs within its temperature limits',['charge','charger','can']]]],
+upd:['Firmware update',[['The new file is chosen in the PC software',['pc']],['The BMS checks: no current, no charger, switch OFF',['current','sw','relay','update']],['The file is sent over CAN and stored in memory',['pc','can','log']],['It is verified, then installed',['update','core']],['After 30 seconds of running it is confirmed',['update','core']]]]};
+
+/* core level: ch = signal chain, fx = formula, st = states, g = groups */
+const C={
+core:{ch:[['Interrupts','Sample current, receive CAN and serial bytes. Nothing slow happens here'],['Main loop','Runs every module in turn and never waits for one'],['Decisions','Protection first, then charge, switch, relay and heater'],['Outputs','CAN commands, control lines, LEDs'],['Watchdog','Fed only while the loop keeps running']],
+ g:[['Processor',[['Package','LQFP-64, 3.3 V'],['Clock','170 MHz from the internal oscillator'],['Flash','64 KB bootloader, 448 KB application']]],['Timers',[['5 kHz','Triggers the current and temperature converters'],['100 ms','Telemetry tick and LED tick']]],['Peripherals',[['CAN','FDCAN1, classic CAN 2.0B'],['Serial','UART5 for cells, USART2 for the auxiliary port'],['Memory','QUADSPI to the external flash'],['Analog','ADC1 for current, ADC2 for temperature']]],['Recovery',[['Watchdog','4 seconds'],['Reset cause','Counted and stored at every start'],['Relay after a crash','Restored ON, so the vehicle keeps power']]]]},
+cellmon:{ch:[['Request','Pack, temperature, then cell voltages'],['Frame','13 bytes, 3 cells in each'],['Check','Start byte, length and checksum'],['Median','5 samples, removes single spikes'],['Two Kalman filters','Fast for the real value, slow for drift'],['Release','Used only while every cell is fresh']],
+ fx:'checksum = sum of the first 12 bytes, lowest 8 bits',
+ g:[['Interface',[['Serial','UART5, 9600 baud'],['Connector','3-pin GHS, 1.25 mm'],['Receive buffer','256 bytes, always listening']]],['Timing',[['Cycle','1 second'],['One request','13.5 ms on the wire'],['Line quiet','40 ms before the next request'],['Answer limit','500 ms, up to 3 retries']]],['Cell count',[['First detection','2 matching cycles'],['More cells','Accepted after 3 cycles'],['Fewer cells','Accepted after 10 cycles, checked against pack voltage']]],['When it fails',[['Damaged byte','Skipped, next intact frame is found'],['Value outside 1.5 to 4.5 V','Confirmed 5 times, then treated as a real fault'],['Any cell unread for 10 s','Charging pauses and the log names the cells'],['Voltage faults','Held until every cell is read again']]]]},
+current:{ch:[['Magnetic field','Around the busbar'],['Hall sensor','1.65 V at zero current'],['Converter','12 bit with 64 times oversampling'],['Outlier filter','Removes single impossible samples'],['Adaptive smoothing','Slow when steady, fast on a step'],['Heat compensation','Final current in ampere']],
+ fx:'I = (V − V zero) × 160 A/V × [1 + k × (T − T ref)]',
+ g:[['Interface',[['Input','PA0, ADC1 channel 1'],['Connector','3-pin GHS, 1.25 mm'],['Supply','3.3 V']]],['Timing',[['Sample','Every 0.2 ms'],['Steady smoothing','40 ms'],['Step tracking','1.5 ms, once a change above 6 A lasts 2 ms']]],['Calibration',[['Zero','Average of 4096 samples'],['Gain','One known reference current'],['Compensation limit','Factor 0.80 to 1.25'],['Sensor hot reading lost','Last good factor is kept']]],['When it fails',[['Converter stops','Noticed after 20 ms'],['Signal stuck at a rail','Reported as sensor fault'],['Confirmation','50 ms before the fault is set'],['Effect','No relay or update action on a value that cannot be trusted']]]]},
+temp:{ch:[['Thermistor','10 kΩ at 25 °C'],['Divider','10 kΩ to 3.3 V'],['Converter','12 bit, average of 8 samples'],['Conversion','B equation to °C'],['Limits','Hot, cold and missing']],
+ fx:'1/T = 1/298.15 + ln(R / 10 kΩ) / 3950',
+ g:[['Interface',[['Converter','ADC2'],['Connectors','2-pin GHS for each sensor'],['B constant','3950, adjustable from 2500 to 5000']]],['Limits',[['Hot','55 °C, clears 3 °C lower'],['Cold','5 °C, clears 3 °C higher'],['Each sensor','Has its own fault signals']]],['When it fails',[['Open or shorted wire','Seen as a value at the rail of the converter'],['Charging','A failed sensor means 0 A at once'],['Heater','OFF without a valid temperature']]]]},
+sw:{ch:[['Command','Button or PC software'],['Ready check','No fault, board healthy, pack idle'],['Wake and start','Board answers each command'],['Pre-charge','BMS streams live current every 50 ms'],['Overlap','Both paths closed for a moment'],['Run','Confirmed by a status line from the board']],
+ st:[['Idle','Both paths open'],['Pre-charge','Load is filled slowly'],['Overlap','Main path closes'],['Run','Pack is connected'],['Off','Opened on command'],['Fault','Opened by the board itself'],['Asleep','Only when the BMS sleeps']],
+ g:[['Interface',[['Serial','USART2 on PB3 and PB4, 115200 baud'],['Protocol','Readable text lines, up to 64 characters'],['Connector','5-pin GHS, 1.25 mm']]],['Timing',[['Command answer','200 ms, then 2 more tries'],['Status line','Every 500 ms'],['Start limit','15 seconds to reach Run'],['ON confirmed','Within 2 seconds after Run']]],['Situation detection',[['Discharge','Above 1 A for 0.5 s'],['Flight hold','Stays in flight for 10 s after the current drops'],['Charge','Above 1 A into the pack for 0.5 s']]],['When it fails',[['Pre-charge data stops','Board aborts after 500 ms'],['No status for 1.5 s','Link fault, and the charger is told to stop'],['Emergency off not confirmed','Repeated every 200 ms, alarm after 2 s'],['Never answered','Link fault after 5 s if set as fitted']]]]},
+relay:{ch:[['Button','Debounced for 50 ms'],['Hold','4 seconds'],['Conditions','Idle, no fault, fresh cell data'],['Output','PB15 goes HIGH'],['Lock','Holds while current flows']],
+ st:[['OFF','Output LOW'],['ON','Output HIGH, BMS stays awake'],['Locked ON','0.9 A or more without a charger'],['Restored','ON again after a watchdog reset']],
+ g:[['Interface',[['Output','PB15, 3.3 V signal'],['Connector','4-pin GHS, shared with the other contactor lines'],['Power','The contactor coil needs its own driver']]],['Timing',[['After power-up','ON is possible after 10 s'],['Before OFF','3 s without discharge']]],['What may open it',[['With a charger on CAN','Cell or pack over-voltage, over-temperature, charge over-current'],['Without a charger','Nothing but the button']]],['When it fails',[['Fault starts in flight','Logged, relay stays ON, even after landing'],['Current sensor bad','Treated as current flowing, stays ON'],['Hold refused','Red light flashes for 2 s, reason is stored']]]]},
+heater:{ch:[['Temperature','Coldest, sensor 1, sensor 2 or average'],['Table','Up to 4 rows are compared'],['Strongest row','Highest power wins'],['Safety gates','Any one of them forces OFF'],['Output','PB10 pulses in a 10 s cycle']],
+ fx:'ON time = power level × 1 s in every 10 s cycle',
+ g:[['Interface',[['Output','PB10, HIGH is ON'],['Connector','2-pin GHS'],['During updates','Held OFF by the bootloader too']]],['Hysteresis',[['First start','At the start temperature'],['Stop','At the stop temperature'],['Restart','At stop minus hysteresis'],['Example','Start 5, stop 40, hysteresis 5: restarts at 35 °C']]],['Low-cell exception',[['Charger reports','At least 1 A'],['Into the pack','At least 1 A'],['Both for','10 seconds']]],['Forced OFF by',[['Temperature','No valid value, or maximum reached'],['Battery','Lowest cell below 3.30 V or cells unread'],['Faults','Over-temperature, under-voltage'],['Mode','Not allowed in this situation']]]]},
+charger:{ch:[['Status frame','Voltage, current and flags'],['Plausibility','Up to 120 V and 60 A accepted'],['Presence','Charger state is set'],['Charge control','Calculates voltage and current'],['Command frame','Sent every second']],
+ st:[['Disconnected','Never seen'],['Ready','Present, no output'],['Charging','Voltage and current above zero'],['Fault','Reported by the charger'],['Inhibited','Charger refuses for now'],['Timeout','Silent for 5 s']],
+ g:[['Interface',[['Bus','CAN 2.0B, 29-bit frames'],['Resolution','0.1 V and 0.1 A'],['Protocol','Common on-board charger format']]],['Timing',[['Command','1 s'],['Lost charger','5 s without a frame']]],['When it fails',[['Charger fault','Stop command, fault goes to the log'],['Short or impossible frame','Ignored'],['Reconnect','Starts again in constant current']]]]},
+fc:{ch:[['Battery values','From charge and health'],['Fault flags','Mapped to DroneCAN status'],['Encode','BatteryInfo and extended cell data'],['CAN','Shared bus'],['ArduPilot','Shown to the pilot']],
+ g:[['Messages sent',[['BatteryInfo','Voltage, current, temperature, power, charge, health'],['BatteryInfoAux','Cell lowest and highest'],['NodeStatus','Every second'],['Text message','For faults that need words']]],['Network',[['Node ID','0 to 127, 0 asks the network for one'],['Preferred ID','73'],['Battery index','Lets several packs share one bus']]],['Rate',[['Battery data','Once a second, adjustable up to 10 times']]],['When it fails',[['Nobody on the bus','Counted as alone, no restart loop'],['Flight controller off','BMS works on by itself']]]]},
+pc:{ch:[['PC software','Request or setting'],['CAN adapter','PEAK USB'],['Transport','Long data split into frames'],['Command check','Range of every value is tested'],['Reply','Value now in force is sent back']],
+ g:[['Interface',[['Bus','Same connector as the aircraft'],['Largest message','200 bytes'],['Speed','500 kbit/s']]],['Safety',[['Transmit lock','Settings can be sent only after unlocking'],['Wrong value','Whole setting refused, the old one stays'],['Save','Separate step, so a test value is not permanent']]],['Timing',[['Live stream','Runs while the software is connected'],['After disconnect','Stops after 3 s, display data goes on']]]]},
+display:{ch:[['Values','Collected once per cycle'],['Scaling','Whole numbers, no floats'],['Frame','8 bytes each'],['CAN','Sent without a request']],
+ g:[['Frames',[['Overview','Charge, health, cycles, capacity, charging state'],['Cells','3 cells in each frame, all cells in turn'],['Capacity','Remaining and full Ah, energy, cell count']]],['Limits',[['Cell value','1 mV steps'],['Capacity','0.01 Ah steps, up to 655 Ah']]],['Storage command',[['From the display','One frame switches storage mode']]]]},
+panel:{ch:[['Press','PB9 with pull-up'],['Debounce','50 ms'],['Hold timer','Counts while pressed'],['Condition check','Relay or switch board rules'],['Light','Answer in colour']],
+ st:[['Blue','Idle'],['Green blinking','Switch is starting'],['Green','ON or charging'],['Blue blinking','Switching OFF'],['Red blinking 5 Hz','Command refused'],['Red','Fault']],
+ g:[['Charge bar',[['1 LED','Below 15 %'],['2 LEDs','15 to 49 %'],['3 LEDs','50 to 74 %'],['4 LEDs','75 % and more']]],['Interface',[['Connector','12-pin, separate LED board'],['LEDs','4 for charge, 1 three-colour status']]],['Fault display',[['Charge bar','Shows a pattern for each kind of fault'],['Failed start','All LEDs blink for 30 s']]],['When it fails',[['Button stuck for 30 s','Ignored, never switches the pack']]]]},
+ble:{ch:[['Live values','From the master core'],['Packets','6 kinds, scaled whole numbers'],['Auxiliary UART','To the radio module'],['Phone','Shows live data']],
+ g:[['Interface',[['Serial','USART2 on the 5-pin auxiliary connector'],['Radio','External Bluetooth module']]],['Build choice',[['Auxiliary port','Set to Bluetooth or switch board when the firmware is built'],['V40.4','Built for the switch board']]]]},
+charge:{ch:[['Temperature gate','55 °C blocks, 53 °C releases'],['Fault gate','Over-voltage and over-temperature stop'],['Target voltage','Cells × cell voltage'],['Temperature band','Limits the current'],['End check','Current at or below end current'],['Switch gate','Last word: stop if the switch is OFF']],
+ fx:'I command = the lower of charge setting and temperature limit',
+ st:[['Constant current','Until 99.5 % of the target voltage'],['Constant voltage','Current falls'],['Done','Stop is sent every second'],['Recharge','Pack fell 0.10 V per cell for 60 s'],['Storage','Target 3.80 V per cell']],
+ g:[['Band switching',[['Any change','Must last 120 s, so the contactor does not chatter'],['Back to more current','Also needs 2 °C below the edge'],['To 0 A','At once']]],['End of charge',[['End current','2.2 A, capacity divided by 20'],['Confirmed','5 s and at least 3 charger frames']]],['Settings',[['Limits','Up to 200 A for each band'],['Edges','0 to 55 °C'],['Stored','Two copies in flash']]],['When it fails',[['Cells unread for 10 s','Charging pauses'],['Sensor failed','0 A'],['Switch board silent','Charging stops']]]]},
+protect:{ch:[['Fresh data','Cells, current, temperature'],['Compare','Against the stored limits'],['Confirm','5 readings in a row'],['Fault set','Bit, log entry, red light'],['Policy','Depends on parked, charging or flight'],['Clear','Value back inside by a margin']],
+ g:[['Margin to clear',[['Cell voltage','0.05 V'],['Pack voltage','1.0 V'],['Current','1 A'],['Temperature','3 °C'],['Imbalance','50 mV']]],['Settings check',[['Order','Low limit must be below high limit'],['Not a number','Refused'],['One bad value','The whole set is refused']]],['Reported on',[['DroneCAN','Status flags and text'],['CAN 2.0B','Fault word to PC'],['Panel','Red light and LED pattern'],['Log','Start and end of every fault']]],['When data is missing',[['Cells unread','Voltage faults hold, no guess'],['Temperature and current','Keep working on their own']]]]},
+soc:{ch:[['Current','Every main cycle'],['Offset removal','Learned after 30 s of rest'],['Ampere-hour count','99.5 % charge efficiency'],['Rest check','Below 0.3 A and stable for 10 s'],['Voltage correction','11-point curve through a Kalman filter'],['Charge level','0 to 100 %']],
+ fx:'health = 0.5 × capacity + 0.3 × resistance + 0.2 × cycles',
+ g:[['Capacity measurement',[['Starts','Above 90 % charge'],['Ends','Below 15 %'],['Temperature','Only between 10 and 45 °C']]],['Resistance',[['Needs','A current step of 5 A within 0.5 s'],['Window','20 measurements'],['End of life','Twice the new value']]],['Cycle count',[['One cycle','80 % out and 80 % back in'],['Model','500 cycles to 80 % health']]],['Storage',[['Charge level','3 verified copies with checksum'],['Health data','At most once a minute, after 1 Ah moved']]]]},
+sleep:{ch:[['Activity','Current, CAN, button, faults, switch'],['Idle timer','Restarts on any activity'],['Prepare','Switch board asleep, outputs safe'],['Stop','Processor halted, memory kept'],['Wake','Source is checked before staying awake']],
+ st:[['Active','Default'],['Sleep','LEDs off, all else runs'],['Deep sleep','Stop 1 mode, CAN can wake it'],['Pro deep sleep','CAN off, button or charger']],
+ g:[['Wake check',[['Current','3 A or more'],['Button','50 ms, works in every mode'],['CAN','Traffic must continue, 0.3 to 8 s'],['Charger in deepest mode','Confirmed for 1.5 s']]],['Settings',[['Four times','Active, sleep, deep, re-check'],['Switches','Deep sleep, wake on CAN, wake on charger']]],['Fault while asleep',[['Shown','5 s of light, short flashes'],['Then','Back to sleep to save the pack']]],['Never sleeps when',[['Relay','ON'],['Switch board','ON or starting'],['Current','3 A or more']]]]},
+log:{ch:[['Event','Text, severity, active faults'],['Queue','The main loop is not held up'],['Checksum','CRC-16 for every entry'],['Blank slot','Old entries are never rewritten'],['Ring','Oldest sector is cleared in advance']],
+ g:[['Entry',[['Time','Set from the PC'],['Number','Never reused, shows gaps'],['Severity','Info, warning or critical'],['Text','Up to 57 characters']]],['Memory map',[['Settings','2.66 MB'],['Event log','2.66 MB reserved'],['Update','2.66 MB']]],['Settings storage',[['Copies','A and B in separate sectors'],['Each copy','Sequence number and CRC-32'],['Power cut while saving','The older copy is used']]],['Interface',[['Chip','W25Q64, 8 MB'],['Bus','Quad SPI']]]]},
+can:{ch:[['Connector','Two wires'],['Protection','Surge diode and 120 Ω option'],['Transceiver','TLE9251V'],['Hardware filters','Unwanted frames dropped'],['Dispatch','DroneCAN, charger, service or update']],
+ st:[['OK','Error counters low'],['Warning','96 errors or more'],['Alone','Nobody answers, no action needed'],['Healing','Counters falling again'],['Bus error','Restart after 1 s'],['Bus-off','Restart at once']],
+ g:[['Interface',[['Controller','FDCAN1, 29-bit identifiers'],['Speed','500 kbit/s, 250 k and 1 M selectable at build'],['Connector','2-pin GHS']]],['Sharing the bus',[['Same frame length','Both protocols use 8-byte frames'],['Separation','By identifier'],['Priority','Decided by the bus itself, lowest number first']]],['Log protection',[['First error','Written at once'],['Repeated errors','Summed, one line per minute']]],['Power',[['Supply switch','Transceiver can be turned off for deep sleep']]]]},
+update:{ch:[['Session','Diagnostic request over CAN'],['Condition check','Pack idle, switch OFF'],['Transfer','2 KB blocks into external flash'],['Verify','CRC-32, SHA-256, hardware ID'],['Backup and install','Old version is kept'],['Trial','30 s of good running']],
+ st:[['Staged','File is complete'],['Installing','Resumes after a power cut'],['Trial','Not yet trusted'],['Confirmed','Normal use'],['Rolled back','Previous version is running']],
+ g:[['Protocol',[['Standard','UDS (ISO 14229) over ISO-TP'],['Steps','Session, erase, transfer, check, install'],['Busy answer','Repeated every second']]],['Memory',[['Bootloader','64 KB, never changed by an update'],['Application','Up to 448 KB'],['New and old file','448 KB each in external flash'],['Journal','Two copies']]],['Refused when',[['Current','0.9 A or more'],['Charger','Connected'],['Relay or switch','ON'],['Start-up','Less than 5 s ago']]],['Rescue',[['Broken application','Bootloader stays on CAN and waits'],['Listening window','50 ms at every start']]]]},
+supply:{ch:[['Pack','Up to 24 cells'],['Series diode','Blocks reverse polarity'],['Wide-input regulator','Pack to 5 V'],['Second regulator','5 V to 3.3 V'],['Logic','Processor, memory, sensors']],
+ g:[['First stage',[['Regulator','LM5164, 100 V class'],['Inductor','33 µH'],['Feeds','CAN transceiver, sensors, auxiliary port']]],['Second stage',[['Regulator','TPS62A02'],['Inductor','1 µH'],['Feeds','Processor, flash, current sensor']]],['Clock backup',[['Real-time clock','PCF85163 with battery connector'],['Crystal','32.768 kHz']]],['Protection',[['Button and reset lines','Surge diodes'],['CAN lines','Surge diode pair']]]]}
+};
+const core=i=>{const c=C[i],h=t=>`<h3>${t}</h3>`;$('ct').textContent='Inside: '+M[i].n;
+ $('ctabs').innerHTML=Object.keys(C).map(k=>`<button data-c="${k}" aria-pressed="${k==i}">${M[k].n}</button>`).join('');
+ const b=$('ctabs').querySelector('[aria-pressed=true]');$('ctabs').scrollLeft=b.offsetLeft-$('ctabs').offsetLeft-60;
+ $('core').innerHTML=h(i=='core'?'One pass of the program':'How it works, step by step')+`<ol class="ch">${c.ch.map(([a,b])=>`<li><b>${a}</b>${b}</li>`).join('')}</ol>`+(c.fx?`<p class="fx"><span>Calculation</span>${c.fx}</p>`:'')+(c.st?`<div class="pt">${h('States')}<div class="sts">${c.st.map(([a,b])=>`<div><b>${a}</b>${b}</div>`).join('')}</div></div>`:'')+`<div class="cg pt" style="--n:${c.g.length}">${c.g.map(([t,r])=>`<div>${h(t)}<dl>${r.map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl></div>`).join('')}</div>`};
+/* map */
+const L=Object.entries(M),cy=y=>360+(y-360)*.82+20,Y=y=>y+20;
+$('map').insertAdjacentHTML('beforeend',L.filter(e=>!e[1].in).map(([i,m])=>`<button class="nd ${m.side}" data-i="${i}" style="top:${Y(m.y)/7.6}%">${m.n}<small>${m.s}</small></button>`).join('')+
+'<div class="pcb">'+['charge','protect','soc','sleep','core','log','can','update','supply'].map(i=>M[i].mcu?`<button class="mcu" data-i="core"><i></i>STM32G474<small>Master core</small></button>`:`<button class="fn" data-i="${i}">${M[i].n}</button>`).join('')+'</div>');
+const path=m=>{const y=Y(m.y),p=cy(m.y),d=Math.abs(p-y);
+ if(m.can)return `M775 ${y}H735V${Y(248)}H686`;
+ return m.side=='L'?`M225 ${y}H${270-d/2}L${270+d/2} ${p}H314`:`M775 ${y}H${732+d/2}L${732-d/2} ${p}H686`};
+$('wires').innerHTML=L.filter(e=>!e[1].in).map(([i,m])=>`<path class="w" data-w="${i}" d="${path(m)}"/>`).join('')+L.filter(e=>!e[1].in).map(([i,m])=>`<path class="p" data-w="${i}" d="${path(m)}"/>`).join('')+L.filter(e=>!e[1].in).map(([i,m])=>{const p=m.can?Y(248):cy(m.y),x=m.side=='L'?306:684;return `<rect x="${x}" y="${p-9}" width="14" height="18" rx="2" fill="#e8e6da"/>`}).join('');
+
+let cur='core',scn='',step=0,tm=0;
+const light=(ids,sel)=>{document.querySelectorAll('[data-i]').forEach(b=>{b.classList.toggle('on',ids.includes(b.dataset.i));b.classList.toggle('sel',b.dataset.i==sel)});
+ document.querySelectorAll('[data-w]').forEach(p=>{const on=ids.includes(p.dataset.w)||p.dataset.w==sel;p.classList.toggle('on',on);if(on&&p.matches('.w'))p.parentNode.insertBefore(p,p.parentNode.querySelector('.p'))})};
+const modes=()=>$('modes').innerHTML=[['','Explore'],...Object.entries(S).map(([k,v])=>[k,v[0]])].map(([k,n])=>`<button data-s="${k}" aria-pressed="${k==scn}">${n}</button>`).join('');
+const go=ids=>ids.map(i=>`<button data-i2="${i}">${M[i].n}</button>`).join('');
+const show=i=>{cur=i;scn='';stop();modes();const m=M[i],inn=m.in;
+ $('info').innerHTML=`<div class="cr"><button data-i2="core">Master BMS</button> › ${i=='core'?'Overview':(inn?'On the board':m.side=='L'?'Battery side':'Vehicle side')+' › '+m.n}</div><h2>${m.n}</h2><p>${m.r}</p><div class="fg">${m.f.map(([a,b])=>`<div><b>${a}</b><span>${b}</span></div>`).join('')}</div><div>${m.t.map(([g,r],k)=>`<details ${k?'':'open'}><summary>${g}<span>${r.length} ${r.length==1?'item':'items'}</span></summary><dl>${r.map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl></details>`).join('')}</div><div class="go"><button class="pl" data-d>Core details</button>${go(m.go)}<button id="back" data-b>Back to the board</button></div>`;
+ core(i);light(i=='core'?L.filter(e=>!e[1].in).map(e=>e[0]):inn?m.go.concat('core'):['core'],i)};
+const draw=()=>{const [n,st]=S[scn];$('info').innerHTML=`<div class="cr"><button data-i2="core">Master BMS</button> › Situation</div><h2>${n}</h2><ol>${st.map(([t],k)=>`<li><button data-k="${k}" ${k==step?'aria-current="step"':''}>${t}</button></li>`).join('')}</ol><div class="go"><button class="pl" data-p>${tm?'Pause':'Play'}</button>${go(st[step][1].filter(x=>x!='core').slice(0,3))}<button id="back" data-b>Back to the board</button></div>`;light(st[step][1],'')};
+const stop=()=>{clearInterval(tm);tm=0};
+const play=()=>{stop();tm=setInterval(()=>{step++;if(step>=S[scn][1].length){step=S[scn][1].length-1;stop()}draw()},2600)};
+const run=k=>{scn=k;step=0;modes();play();draw()};
+const route=()=>{const h=location.hash.slice(1);if(M[h])show(h);else if(S[h])run(h)};
+const near=()=>{if(innerWidth<=1020)$('info').scrollIntoView({block:'start'})};
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ if(d.i||d.i2){show(d.i||d.i2);try{history.replaceState(null,'','#'+cur)}catch(x){}near()}
+ else if(d.c){const y=scrollY;show(d.c);scrollTo({top:y,behavior:'instant'});try{history.replaceState(null,'','#'+cur)}catch(x){}}
+ else if('d' in d)$('inside').scrollIntoView();
+ else if('s' in d){d.s?run(d.s):show(cur)}
+ else if(d.k){stop();step=+d.k;draw()}
+ else if('p' in d){if(tm){stop();draw()}else{if(step==S[scn][1].length-1)step=0;play();draw()}}
+ else if('b' in d)$('explore').scrollIntoView();
+ else if(d.v){for(const x of $('chem').children)x.setAttribute('aria-pressed',x==b);pack()}});
+show('core');route();addEventListener('hashchange',route);
+
+/* tables */
+$('lim').innerHTML=[['Cell over-voltage','4.25 V','Overcharging one cell'],['Cell under-voltage','3.00 V','Deep discharge of one cell'],['Pack over-voltage','59.9 V','Overcharging the pack'],['Pack under-voltage','42.0 V','Running the pack empty'],['Cell imbalance','300 mV','A weak or drifting cell'],['Charge over-current','46 A','A charger delivering too much'],['Over-temperature','55 °C','Overheating'],['Under-temperature','5 °C','Charging a cold pack']].map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('');
+$('st').innerHTML=[['Decisions',['Protection','Charge control','Switch policy','Relay logic','Heater control','Power manager']],['Battery model',['Charge level','Battery health','Cell filters','Temperature derating']],['Services',['Settings','Event log','Reset statistics','Firmware update','Status LEDs']],['Communication',['DroneCAN','Charger','Display','PC service','Switch board','Cell module']],['Hardware',['STM32G474','8 MB flash','CAN transceiver','Real-time clock','5 V and 3.3 V supply']]].map(([a,b])=>`<div><h3>${a}</h3><ul>${b.map(x=>`<li>${x}</li>`).join('')}</ul></div>`).join('');
+/* pack */
+const pack=()=>{const n=+$('cells').value,v=+$('chem').querySelector('[aria-pressed=true]').dataset.v;$('cn').textContent=n+'S';$('cl').innerHTML=Array.from({length:24},(_,i)=>`<i class="${i<n?'':'off'}"></i>`).join('');$('vs').innerHTML=[[n*v,'full, charger target'],[n*3.8,'storage'],[n*3,'empty, lowest limit'],[n*(v-.1),'recharge starts']].map(([a,b])=>`<div><b>${a.toFixed(1)} V</b><span>${b}</span></div>`).join('')};
+$('cells').addEventListener('input',pack);pack();
+}</script>
+<script type="module">const h=self.claude?.hot;h?.snapshot(()=>({c:document.getElementById('cells').value}));h?.ready?.(d=>{if(d?.c){const e=document.getElementById('cells');e.value=d.c;e.dispatchEvent(new Event('input'))}})</script>
+</body></html>
